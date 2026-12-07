@@ -4,6 +4,9 @@
 // Usage: npm run golf:lock   (asks for the password; it is never written to disk)
 //        node scripts/golf-lock.mjs --src <file> --out <file>
 import { webcrypto } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -61,6 +64,45 @@ async function readPassword() {
 }
 
 const b64 = (bytes) => Buffer.from(bytes).toString('base64')
+
+// Photos live beside the source in photos/<slug>.(jpg|jpeg|png|heic|webp). They are
+// shrunk with macOS `sips` and inlined, so they ship inside the ciphertext too.
+function photoData(slug, maxPx) {
+  for (const ext of ['jpg', 'jpeg', 'png', 'heic', 'webp']) {
+    const file = resolve(dirname(SRC), 'photos', `${slug}.${ext}`)
+    if (!existsSync(file)) continue
+    const out = resolve(mkdtempSync(resolve(tmpdir(), 'golf-')), 'photo.jpg')
+    execFileSync('sips', ['-Z', String(maxPx), '-s', 'format', 'jpeg', '-s', 'formatOptions', '60', file, '--out', out], { stdio: 'ignore' })
+    return `data:image/jpeg;base64,${readFileSync(out).toString('base64')}`
+  }
+  return null
+}
+
+// <!--photo:slug:hero:Alt-->fallback<!--/photo-->  large photo, or the fallback markup
+// <!--photo:slug:thumb:Alt-->                      small square photo, or nothing
+// <!--photo:slug:src-->                            just the image data, for use inside src=""
+function withPhotos(html) {
+  let used = 0
+  const out = html
+    .replace(/<!--photo:([a-z-]+):hero:([^>]*?)-->([\s\S]*?)<!--\/photo-->/g, (all, slug, alt, fallback) => {
+      const data = photoData(slug, 900)
+      if (!data) return fallback
+      used++
+      return `<img src="${data}" alt="${alt}" style="width:100%;aspect-ratio:2/1;object-fit:cover;display:block;border-radius:18px">`
+    })
+    .replace(/<!--photo:([a-z-]+):thumb:([^>]*?)-->/g, (all, slug, alt) => {
+      const data = photoData(slug, 360)
+      if (!data) return ''
+      used++
+      return `<img src="${data}" alt="${alt}" style="width:76px;height:76px;object-fit:cover;flex:0 0 auto;border-radius:14px">`
+    })
+    .replace(/<!--photo:([a-z-]+):src-->/g, (all, slug) => {
+      const data = photoData(slug, 1100)
+      if (data) used++
+      return data || ''
+    })
+  return { html: out, used }
+}
 
 async function encrypt(html, password) {
   const { subtle } = webcrypto
@@ -144,13 +186,13 @@ if(s){msg.textContent='Opening...';unlock(s).then(show,function(){try{localStora
 `
 
 try {
-  const html = await readFile(SRC, 'utf8')
+  const { html, used } = withPhotos(await readFile(SRC, 'utf8'))
   const password = await readPassword()
   if (password.length < MIN_LENGTH) throw new Error(`Use at least ${MIN_LENGTH} characters. Nothing was written.`)
   const page = lockPage(await encrypt(html, password))
   await mkdir(dirname(OUT), { recursive: true })
   await writeFile(OUT, page)
-  console.log(`Locked page written to ${OUT}`)
+  console.log(`Locked page written to ${OUT} (${used} photo${used === 1 ? '' : 's'} included)`)
 } catch (err) {
   console.error(err.message)
   process.exit(1)
