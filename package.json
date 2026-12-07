@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && vite build --ssr src/prerender-entry.jsx --outDir dist-ssr && node scripts/prerender.mjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "golf:lock": "node scripts/golf-lock.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.18",
