@@ -38,8 +38,9 @@ Personal site for Cody Wymore, live at https://codywymore.com. React 18 + Vite 5
 - `build.codywymore.com` and `inkwood.codywymore.com` (separate repos) report to their own GoatCounter sites, `build.goatcounter.com` and `inkwood.goatcounter.com`, same login.
 
 ## Password-locked pages
-- `/golf` and `/christmas` ship as AES-256-GCM ciphertext that the browser decrypts with a password; the plaintext lives in `private/` (gitignored, this repo is public). Never commit plaintext.
+- `/golf`, `/christmas` and `/cards` ship as AES-256-GCM ciphertext that the browser decrypts with a password; the plaintext lives in `private/` (gitignored, this repo is public). Never commit plaintext.
 - `/christmas` (Christmas in Spokane, 2026-12-17): `npm run christmas:lock` builds two views from `private/christmas/index.html`, a family view (admin blocks stripped) and an admin view, each under its own password, and writes `public/christmas/index.html` and `docs/christmas/index.html` directly (no full build needed). Markers and the family-view tripwire are documented at the top of `scripts/christmas-lock.mjs`.
+- `/cards` (Mom's card collection tracker, 2026-12-27): `npm run cards:lock` encrypts `private/cards/index.html` (photos inlined as data URIs) and writes `public/cards/index.html` and `docs/cards/index.html` directly. The source is the "Mom's card collection" Claude artifact.
 
 ## Design system
 Theme tokens `cream` (background), `sage` (accent), `forest` (dark green), `terracotta` (warm accent), `charcoal` (text). Fonts: DM Serif Display (headings), Inter (body), JetBrains Mono (code). Functional components and Tailwind utilities only; images live in `public/` and are referenced by absolute path.
